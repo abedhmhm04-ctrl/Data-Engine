@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Actions\Analysis;
@@ -6,6 +7,7 @@ use App\Engines\DataProfilingEngine;
 use App\Models\Document;
 use App\Models\Report;
 use Closure;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class ProfileDatasetAction
@@ -17,7 +19,9 @@ class ProfileDatasetAction
      */
     public function handle(Document $document, Closure $next)
     {
-        Log::info('جاري إجراء التنميط الرياضي (Data Profiling)...', ['document_id' => $document->id]);
+        Log::info('جاري إجراء التنميط الرياضي (Data Profiling)...', [
+            'document_id' => $document->id,
+        ]);
 
         $schemas = $document->detected_schemas ?? [];
         $reportsData = [];
@@ -27,9 +31,14 @@ class ProfileDatasetAction
                 continue;
             }
 
-            $profile = $this->profilingEngine->profile($sheet->id, $schemas[$sheet->id]);
+            $profile = $this->profilingEngine->profile(
+                $sheet->id,
+                $schemas[$sheet->id]
+            );
+
             $profile['meta']['sheet_id'] = $sheet->id;
             $profile['meta']['sheet_name'] = $sheet->sheet_name;
+
             $reportsData[$sheet->sheet_name] = $profile;
         }
 
@@ -44,6 +53,9 @@ class ProfileDatasetAction
             'profile_report_id' => $report->id,
             'profile_data' => $reportsData,
         ])->save();
+
+        // مسح ملخص التقارير القديم حتى يظهر التقرير الجديد في لوحة التحكم.
+        Cache::forget('user_reports_summary_' . $document->user_id);
 
         return $next($document);
     }
