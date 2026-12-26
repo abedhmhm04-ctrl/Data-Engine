@@ -1,70 +1,49 @@
-# Getting Started with Create React App
+# دليل تطبيق ترقية واجهة DataEngine SaaS
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+## نطاق الحزمة
 
-## Available Scripts
+ترقي هذه الحزمة واجهة React فقط، ولا تغيّر Laravel أو MySQL أو Pusher أو API. صممت لتحسين وضوح المنتج، الوصول، الهاتف، وحالات التشغيل مع الاحتفاظ بعقود API الحالية.
 
-In the project directory, you can run:
+| المجال | ما تغير |
+|---|---|
+| نظام التصميم | أصلحت متغيرات CSS المفقودة، أضفت رموز ألوان مكتملة، حلقة تركيز ظاهرة، ودعماً للحركة المخفضة. |
+| الدخول والتسجيل | لغة أبسط، حقول أعلى وضوحاً، تحقق فوري، إظهار كلمة المرور، ومؤشر قوة عند التسجيل. |
+| الهاتف والتنقل | شريط علوي وقائمة جانبية قابلة للفتح والإغلاق بدلاً من شريط كامل الارتفاع قبل المحتوى. |
+| لوحة التحكم | مؤشرات قابلة للقياس، إجراء أساسي واضح، وحالات خطأ قابلة لإعادة المحاولة. |
+| الأرشيف | فصل واضح بين عدم وجود بيانات وعدم وجود نتائج بحث، وبطاقات معالجة قابلة لتحديث الحالة. |
+| التقرير | تبويبات قابلة للوصول، ملخص مفيد للورقة، واختيار ورقة متاح عبر جميع التبويبات. |
+| المستشار | أسئلة مقترحة، رسالة شفافة عن حدود المساعدة، زر إعادة المحاولة، وإعادة إرسال السؤال بعد الفشل. |
+| الاسترداد والأداء | صفحة 404 واضحة، وتقسيم تحميل الصفحات عبر `React.lazy` لتقليل التحميل الأولي. |
 
-### `npm start`
+## طريقة التطبيق
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+احتفظ بنسخة احتياطية من مجلد `src` وملف `tailwind.config.js` أولاً. ثم انسخ محتويات مجلد `hotfix-saas-ui/` إلى جذر مشروع React، مع السماح باستبدال الملفات المتطابقة. لا تنسخ ملف `public/index.html` الذي أنشئ للفحص المحلي فقط؛ استخدم ملفك الموجود في المشروع.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+بعد النسخ، نفّذ من مجلد الواجهة:
 
-### `npm test`
+```powershell
+npm install
+npm run build
+npm start
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+لا تضيف الحزمة تبعيات جديدة؛ هي تستخدم React وLucide وTailwind الموجودة في `package.json` المرفق. نجاح `npm run build` هو اختبار الصياغة الأساسي قبل تشغيل الواجهة.
 
-### `npm run build`
+## اختبار القبول
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+| السيناريو | النتيجة المطلوبة |
+|---|---|
+| فتح `/login` | نموذج واضح، حقول مقروءة، زر إظهار/إخفاء كلمة المرور، ولا يوجد زر استعادة كلمة مرور غير عامل. |
+| فتح `/register` | أخطاء الحقول تظهر عند مغادرة الحقل أو الإرسال، مع مؤشر قوة كلمة المرور. |
+| استخدام Tab | كل رابط وزر وحقل يظهر حوله إطار تركيز ذهبي داكن واضح. |
+| فتح الموقع بعرض هاتف | يظهر رأس صغير وزر قائمة؛ لا يظهر الشريط الجانبي كاملاً فوق المحتوى. |
+| فتح رابط غير موجود | تظهر صفحة 404 مع العودة للوحة التحكم أو تسجيل الدخول. |
+| رفع ملف أكبر من 50MB | يظهر رفض واضح قبل إرسال الملف للخادم. |
+| رفع ملف صحيح | تظهر نسبة الرفع الفعلية أثناء النقل. |
+| المستشار يفشل | يظهر زر إعادة المحاولة، ولا تضيع آخر صياغة سؤال فاشلة. |
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## ملاحظات مهمة
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+تحتاج «نسيت كلمة المرور» إلى API وواجهة إرسال بريد حقيقيين كي تعود كرابط. أزلتها من واجهة الدخول الحالية حتى لا يظهر إجراء لا يعمل. عندما تبني التدفق الخلفي، أضف مسار `forgot-password` ورسالة تأكيد لا تكشف وجود البريد في النظام.
 
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+يبقى البحث في الأرشيف محلياً لأن API الحالي يجلب قائمة التقارير دفعة واحدة. هذا مناسب للحجم الحالي، لكن عند نمو الحسابات إلى مئات التقارير انقل البحث والترقيم والفرز إلى Laravel API.
