@@ -230,30 +230,36 @@ class ExtractAndChunkDataAction
         return $localFilePath;
     }
 
-    private function sanitizeHeaders(array $cells): array
-    {
-        $headers = [];
+   private function sanitizeHeaders(array $cells): array
+{
+    $headers = [];
 
-        foreach ($cells as $index => $cell) {
-           $cleanHeader = is_scalar($cell)
-    ? trim((string) $cell)
-    : '';
-
-            if (empty($cleanHeader)) {
-                $cleanHeader = 'column_'.($index + 1);
-            }
-
-            $originalHeader = $cleanHeader;
-            $counter = 1;
-
-            while (in_array($cleanHeader, $headers)) {
-                $cleanHeader = $originalHeader.'_'.$counter;
-                $counter++;
-            }
-
-            $headers[] = $cleanHeader;
+    foreach ($cells as $index => $cell) {
+        if ($cell instanceof \DateTimeInterface) {
+            $cleanHeader = $cell->format('Y-m-d H:i:s');
+        } elseif ($cell instanceof \DateInterval) {
+            $cleanHeader = $cell->format('%rPT%hH%iM%sS');
+        } elseif (is_scalar($cell)) {
+            $cleanHeader = trim((string) $cell);
+        } else {
+            $cleanHeader = '';
         }
 
-        return $headers;
+        if ($cleanHeader === '') {
+            $cleanHeader = 'column_'.($index + 1);
+        }
+
+        $originalHeader = $cleanHeader;
+        $counter = 1;
+
+        while (in_array($cleanHeader, $headers, true)) {
+            $cleanHeader = $originalHeader.'_'.$counter;
+            $counter++;
+        }
+
+        $headers[] = $cleanHeader;
     }
+
+    return $headers;
+}
 }
