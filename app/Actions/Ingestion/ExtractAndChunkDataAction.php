@@ -223,7 +223,9 @@ class ExtractAndChunkDataAction
         $headers = [];
 
         foreach ($cells as $index => $cell) {
-            $cleanHeader = trim((string) $cell);
+           $cleanHeader = is_scalar($cell)
+    ? trim((string) $cell)
+    : '';
 
             if (empty($cleanHeader)) {
                 $cleanHeader = 'column_'.($index + 1);
