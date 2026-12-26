@@ -36,16 +36,20 @@ class SchemaDetectionEngine
         $types = ['numeric' => 0, 'date' => 0, 'boolean' => 0, 'email' => 0, 'categorical' => 0];
         $total = 0;
 
-        foreach ($sampleData as $row) {
+       foreach ($sampleData as $row) {
     if (!is_array($row)) {
         continue;
     }
 
     $value = $row[$column] ?? null;
 
-    // تجاهل القيم غير النصية وغير الرقمية المعقدة
-    // دون تغيير البيانات المخزنة في قاعدة البيانات.
+    if ($value === null) {
+        continue;
+    }
+
+    // Count complex values, but do not try to cast them to strings.
     if (!is_scalar($value)) {
+        $total++;
         continue;
     }
 
@@ -56,6 +60,8 @@ class SchemaDetectionEngine
     }
 
     $total++;
+
+    // Keep the existing type-detection conditions below unchanged.
 
     if ($this->isNumeric($value)) {
         $types['numeric']++;
