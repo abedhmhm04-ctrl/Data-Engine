@@ -80,9 +80,21 @@ class ExtractAndChunkDataAction
 
                     $rowData = [];
 
-                    foreach ($headers as $index => $header) {
-                        $rowData[$header] = $cells[$index] ?? null;
-                    }
+                   foreach ($headers as $index => $header) {
+    $value = $cells[$index] ?? null;
+
+    // Convert Excel date cells to a consistent text format.
+    if ($value instanceof \DateTimeInterface) {
+        $value = $value->format('Y-m-d H:i:s');
+    }
+
+    // Convert Excel duration cells to an ISO-style text value.
+    elseif ($value instanceof \DateInterval) {
+        $value = $value->format('%rPT%hH%iM%sS');
+    }
+
+    $rowData[$header] = $value;
+}
 
                     $batchData[] = [
                         'sheet_id' => $dbSheet->id,
