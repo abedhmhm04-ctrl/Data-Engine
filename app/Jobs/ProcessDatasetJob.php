@@ -46,7 +46,14 @@ class ProcessDatasetJob implements ShouldQueue
                     Log::info("تمت معالجة الملف بنجاح.", ['document_id' => $document->id]);
                 });
       } catch (\Throwable $e) {
-            Log::error('خطأ في معالجة الملف ID ' . $this->document->id . ': ' . $e->getMessage());
+           Log::error('فشل في معالجة الملف.', [
+    'document_id' => $this->document->id,
+    'exception_class' => get_class($e),
+    'exception_message' => $e->getMessage(),
+    'exception_file' => $e->getFile(),
+    'exception_line' => $e->getLine(),
+    'trace' => $e->getTraceAsString(),
+]);
 
             $safeErrorMessage = \Illuminate\Support\Str::limit($e->getMessage(), 200);
 
