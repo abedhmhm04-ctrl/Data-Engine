@@ -51,16 +51,57 @@ class ExportController extends Controller
         ]);
     }
 
-    public function download(Request $request, int $sheetId, string $exportUuid): StreamedResponse
-    {
-        $export = $this->exportForUser($request, $sheetId, $exportUuid);
+    public function download(
+    Request $request,
+    int $sheetId,
+    string $exportUuid
+): StreamedResponse {
+    $export = $this->exportForUser(
+        $request,
+        $sheetId,
+        $exportUuid
+    );
 
-        abort_unless($export->status === SheetExport::STATUS_COMPLETED, 409, 'ملف التصدير لم يكتمل بعد.');
-        abort_if($export->expires_at?->isPast(), 410, 'انتهت صلاحية ملف التصدير. أعد إنشاء ملف جديد.');
-        abort_unless($export->file_path && Storage::disk('local')->exists($export->file_path), 404, 'ملف التصدير غير موجود.');
+    abort_unless(
+        $export->status === SheetExport::STATUS_COMPLETED,
+        409,
+        'ملف التصدير لم يكتمل بعد.'
+    );
 
-        return Storage::disk('local')->download($export->file_path, $export->file_name ?: 'export.xlsx');
+    abort_if(
+        $export->expires_at?->isPast(),
+        410,
+        'انتهت صلاحية ملف التصدير. أعد إنشاء ملف جديد.'
+    );
+
+    abort_unless(
+        $export->file_path,
+        404,
+        'مسار ملف التصدير غير موجود.'
+    );
+
+    // Prefer the persistent Filebase storage.
+    $filebase = Storage::disk('filebase');
+
+    if ($filebase->exists($export->file_path)) {
+        return $filebase->download(
+            $export->file_path,
+            $export->file_name ?: 'export.xlsx'
+        );
     }
+
+    // Backward compatibility for exports created before migration.
+    $local = Storage::disk('local');
+
+    if ($local->exists($export->file_path)) {
+        return $local->download(
+            $export->file_path,
+            $export->file_name ?: 'export.xlsx'
+        );
+    }
+
+    abort(404, 'ملف التصدير غير موجود في التخزين.');
+}
 
     private function exportForUser(Request $request, int $sheetId, string $exportUuid): SheetExport
     {

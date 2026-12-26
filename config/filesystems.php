@@ -59,6 +59,17 @@ return [
             'throw' => false,
             'report' => false,
         ],
+        'filebase' => [
+    'driver' => 's3',
+    'key' => env('FILEBASE_KEY'),
+    'secret' => env('FILEBASE_SECRET'),
+    'region' => env('FILEBASE_REGION', 'auto'),
+    'bucket' => env('FILEBASE_BUCKET'),
+    'endpoint' => env('FILEBASE_ENDPOINT', 'https://s3.filebase.io'),
+    'visibility' => 'private',
+    'throw' => true,
+    'report' => false,
+],
 
     ],
 

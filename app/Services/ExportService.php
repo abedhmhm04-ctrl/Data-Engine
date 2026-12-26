@@ -4,56 +4,149 @@ namespace App\Services;
 
 use App\Models\DocumentSheet;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use OpenSpout\Writer\XLSX\Writer;
 use OpenSpout\Common\Entity\Row;
+use RuntimeException;
+use Throwable;
 
 class ExportService
 {
-   
     public function exportSheet(int $sheetId): string
     {
         $sheet = DocumentSheet::findOrFail($sheetId);
 
+        $firstRow = $sheet->dataRows()
+            ->orderBy('row_index', 'asc')
+            ->first();
 
-        if (!Storage::disk('local')->exists('exports')) {
-            Storage::disk('local')->makeDirectory('exports');
+        if (! $firstRow) {
+            throw new RuntimeException('لا توجد بيانات لتصديرها.');
         }
 
-        $fileName = 'exports/sheet_' . $sheet->id . '_' . time() . '.xlsx';
-        $filePath = Storage::disk('local')->path($fileName);
+        $dataArray = is_string($firstRow->data)
+            ? json_decode($firstRow->data, true)
+            : $firstRow->data;
 
-
-        $writer = new Writer();
-        $writer->openToFile($filePath);
-
-
-        $firstRow = $sheet->dataRows()->orderBy('row_index', 'asc')->first();
-        if (!$firstRow) {
-            throw new \Exception("لا توجد بيانات لتصديرها.");
-        }
-
-        $dataArray = is_string($firstRow->data) ? json_decode($firstRow->data, true) : $firstRow->data;
         $headers = array_keys($dataArray);
 
+        // Create a temporary XLSX file on the server.
+        $temporaryBasePath = tempnam(
+            sys_get_temp_dir(),
+            'data-engine-export-'
+        );
 
-        $writer->addRow(Row::fromValues($headers));
+        if ($temporaryBasePath === false) {
+            throw new RuntimeException(
+                'Unable to create a temporary export file.'
+            );
+        }
 
+        $temporaryFilePath = $temporaryBasePath.'.xlsx';
 
-        $sheet->dataRows()->orderBy('row_index', 'asc')->chunkById(1000, function ($rows) use ($writer, $headers) {
-            foreach ($rows as $dbRow) {
-                $rowData = is_string($dbRow->data) ? json_decode($dbRow->data, true) : $dbRow->data;
+        if (! rename($temporaryBasePath, $temporaryFilePath)) {
+            @unlink($temporaryBasePath);
 
-                $rowValues = [];
-                foreach ($headers as $header) {
-                    $rowValues[] = $rowData[$header] ?? '';
-                }
+            throw new RuntimeException(
+                'Unable to prepare the temporary export file.'
+            );
+        }
 
-                $writer->addRow(Row::fromValues($rowValues));
+        // Use a unique object key to avoid filename collisions.
+        $fileName = 'exports/sheet_'.$sheet->id.'_'.Str::uuid().'.xlsx';
+
+        $writer = new Writer();
+        $writerOpened = false;
+
+        try {
+            $writer->openToFile($temporaryFilePath);
+            $writerOpened = true;
+
+            // Write the header row.
+            $writer->addRow(Row::fromValues($headers));
+
+            // Write dataset rows in chunks.
+            $sheet->dataRows()
+                ->orderBy('row_index', 'asc')
+                ->chunkById(1000, function ($rows) use ($writer, $headers) {
+                    foreach ($rows as $dbRow) {
+                        $rowData = is_string($dbRow->data)
+                            ? json_decode($dbRow->data, true)
+                            : $dbRow->data;
+
+                        $rowValues = [];
+
+                        foreach ($headers as $header) {
+                            $rowValues[] = $rowData[$header] ?? '';
+                        }
+
+                        $writer->addRow(
+                            Row::fromValues($rowValues)
+                        );
+                    }
+                });
+
+            $writer->close();
+            $writerOpened = false;
+
+            // Stream the generated file to Filebase.
+            $stream = fopen($temporaryFilePath, 'rb');
+
+            if (! is_resource($stream)) {
+                throw new RuntimeException(
+                    'Unable to read the generated export file.'
+                );
             }
-        });
 
-        $writer->close();
+            try {
+                Storage::disk('filebase')->writeStream(
+                    $fileName,
+                    $stream,
+                    [
+                         'visibility' => 'private',
+    'mimetype' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    ]
+                );
+            } finally {
+                fclose($stream);
+            }
 
-        return $fileName;
+            if (! Storage::disk('filebase')->exists($fileName)) {
+                throw new RuntimeException(
+                    'The exported file could not be verified in Filebase.'
+                );
+            }
+
+            return $fileName;
+
+        } catch (Throwable $exception) {
+            if ($writerOpened) {
+                try {
+                    $writer->close();
+                } catch (Throwable $closeException) {
+                    report($closeException);
+                }
+            }
+
+            // Remove a partially uploaded object if an error occurs.
+            try {
+                Storage::disk('filebase')->delete($fileName);
+            } catch (Throwable $cleanupException) {
+                report($cleanupException);
+            }
+
+            throw $exception;
+
+        } finally {
+            // Always remove the temporary local file.
+            if (
+                is_file($temporaryFilePath)
+                && ! @unlink($temporaryFilePath)
+            ) {
+                report(new RuntimeException(
+                    'Failed to remove temporary export file.'
+                ));
+            }
+        }
     }
 }
