@@ -37,26 +37,38 @@ class SchemaDetectionEngine
         $total = 0;
 
         foreach ($sampleData as $row) {
-            $value = $row[$column] ?? null;
+    if (!is_array($row)) {
+        continue;
+    }
 
+    $value = $row[$column] ?? null;
 
-            if ($value === null || trim((string) $value) === '') continue;
+    // تجاهل القيم غير النصية وغير الرقمية المعقدة
+    // دون تغيير البيانات المخزنة في قاعدة البيانات.
+    if (!is_scalar($value)) {
+        continue;
+    }
 
-            $total++;
-            $value = trim((string) $value);
+    $value = trim((string) $value);
 
-            if ($this->isNumeric($value)) {
-                $types['numeric']++;
-            } elseif (strtotime($value) !== false) {
-                $types['date']++;
-            } elseif (in_array(strtolower($value), ['true', 'false', '1', '0', 'yes', 'no', 'نعم', 'لا'], true)) {
-                $types['boolean']++;
-            } elseif (filter_var($value, FILTER_VALIDATE_EMAIL)) {
-                $types['email']++;
-            } else {
-                $types['categorical']++;
-            }
-        }
+    if ($value === '') {
+        continue;
+    }
+
+    $total++;
+
+    if ($this->isNumeric($value)) {
+        $types['numeric']++;
+    } elseif (strtotime($value) !== false) {
+        $types['date']++;
+    } elseif (in_array(strtolower($value), ['true', 'false', '1', '0', 'yes', 'no', 'نعم', 'لا'], true)) {
+        $types['boolean']++;
+    } elseif (filter_var($value, FILTER_VALIDATE_EMAIL)) {
+        $types['email']++;
+    } else {
+        $types['categorical']++;
+    }
+}
 
         if ($total === 0) return 'Empty';
 
