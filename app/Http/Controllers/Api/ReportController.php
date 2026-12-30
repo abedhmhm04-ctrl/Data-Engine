@@ -39,14 +39,20 @@ class ReportController extends Controller
         $query = Report::query()
             ->where('user_id', $userId)
             ->select(['id', 'user_id', 'document_id', 'title', 'created_at'])
-            ->with('document:id,file_name,status,profile_report_id,error_message');
+            ->with(['document' => function ($documentQuery) use ($userId) {
+                $documentQuery
+                    ->where('user_id', $userId)
+                    ->select(['id', 'file_name', 'status', 'profile_report_id', 'error_message']);
+            }]);
 
         if ($search !== '') {
             $query->where(function ($reportsQuery) use ($search) {
                 $reportsQuery
                     ->where('title', 'like', '%'.$search.'%')
-                    ->orWhereHas('document', function ($documentsQuery) use ($search) {
-                        $documentsQuery->where('file_name', 'like', '%'.$search.'%');
+                    ->orWhereHas('document', function ($documentsQuery) use ($search, $userId) {
+                        $documentsQuery
+                            ->where('user_id', $userId)
+                            ->where('file_name', 'like', '%'.$search.'%');
                     });
             });
         }
@@ -68,7 +74,11 @@ class ReportController extends Controller
         $report = Report::query()
             ->where('user_id', $request->user()->id)
             ->select(['id', 'user_id', 'document_id'])
-            ->with('document:id,status,updated_at')
+            ->with(['document' => function ($documentQuery) use ($userId) {
+                $documentQuery
+                    ->where('user_id', $userId)
+                    ->select(['id', 'status', 'updated_at']);
+            }])
             ->findOrFail($reportId);
 
         return $this->successResponse([
@@ -135,10 +145,12 @@ class ReportController extends Controller
         $report = Report::query()
             ->where('user_id', $request->user()->id)
             ->with([
-                'document' => function ($documentQuery) {
+                'document' => function ($documentQuery) use ($userId) {
                     $documentQuery
+                        ->where('user_id', $userId)
                         ->select([
                             'id',
+                            'user_id',
                             'file_name',
                             'status',
                             'profile_report_id',
