@@ -1,0 +1,66 @@
+name: Backend Analytics Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "routes/**"
+      - "database/**"
+      - "tests/**"
+      - "config/queue.php"
+      - "composer.json"
+      - "composer.lock"
+      - "phpunit.xml"
+      - ".github/workflows/backend-tests.yml"
+  push:
+    branches:
+      - main
+      - "fix/analytics-reports-performance"
+    paths:
+      - "app/**"
+      - "routes/**"
+      - "database/**"
+      - "tests/**"
+      - "config/queue.php"
+      - "composer.json"
+      - "composer.lock"
+      - "phpunit.xml"
+      - ".github/workflows/backend-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  analytics-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_sqlite, sqlite3, zip, xml, dom, fileinfo
+          coverage: none
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Run report API tests
+        run: php artisan test --filter=ReportsReadPerformanceTest
+
+      - name: Run profiling tests
+        run: php artisan test --filter=DataProfilingEngineTest
+
+      - name: Run analytics regression tests
+        run: php artisan test --filter=AnalyticsEngineRegressionTest
