@@ -46,7 +46,7 @@ class ReportController extends Controller
             }]);
 
         if ($search !== '') {
-            $query->where(function ($reportsQuery) use ($search) {
+            $query->where(function ($reportsQuery) use ($search, $userId) {
                 $reportsQuery
                     ->where('title', 'like', '%'.$search.'%')
                     ->orWhereHas('document', function ($documentsQuery) use ($search, $userId) {
@@ -71,8 +71,10 @@ class ReportController extends Controller
      */
     public function status(Request $request, int $reportId)
     {
+        $userId = $request->user()->id;
+
         $report = Report::query()
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $userId)
             ->select(['id', 'user_id', 'document_id'])
             ->with(['document' => function ($documentQuery) use ($userId) {
                 $documentQuery
@@ -142,8 +144,10 @@ class ReportController extends Controller
 
     public function show(Request $request, int $reportId)
     {
+        $userId = $request->user()->id;
+
         $report = Report::query()
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $userId)
             ->with([
                 'document' => function ($documentQuery) use ($userId) {
                     $documentQuery
