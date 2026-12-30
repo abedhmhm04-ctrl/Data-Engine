@@ -15,7 +15,9 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/user', [AuthController::class, 'user']);
+
     Route::get('/documents', [DocumentController::class, 'index']);
+    Route::get('/documents/status', [DocumentController::class, 'statusIndex']);
     Route::post('/documents', [DocumentController::class, 'upload']);
     Route::get('/documents/{id}', [DocumentController::class, 'show']);
 
@@ -31,6 +33,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/reports/summary', [ReportController::class, 'summary']);
     Route::get('/reports', [ReportController::class, 'index']);
+    Route::get('/reports/{reportId}/status', [ReportController::class, 'status']);
     Route::get('/reports/{reportId}', [ReportController::class, 'show']);
     Route::post('/reports/{documentId}/generate', [ReportController::class, 'generate']);
 
