@@ -1,4 +1,3 @@
-
 <?php
 
 namespace App\Actions\Analysis;
@@ -55,7 +54,7 @@ class ProfileDatasetAction
         ])->save();
 
         // مسح ملخص التقارير القديم حتى يظهر التقرير الجديد في لوحة التحكم.
-        Cache::forget('user_reports_summary_' . $document->user_id);
+        Cache::forget('user_reports_summary_v2_'.$document->user_id);
 
         return $next($document);
     }

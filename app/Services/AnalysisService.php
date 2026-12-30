@@ -9,34 +9,32 @@ use Illuminate\Support\Facades\DB;
 
 class AnalysisService
 {
- 
     public function generateReport(Document $document, string $title, array $config = []): Report
     {
-
         $firstRowData = $this->getFirstValidRowData($document);
 
         if (empty($firstRowData)) {
-            throw new Exception("لا توجد بيانات كافية لتحليلها في هذا الملف.");
+            throw new Exception('لا توجد بيانات كافية لتحليلها في هذا الملف.');
         }
 
         $columns = array_keys($firstRowData);
         $numericColumns = [];
         $categoricalColumns = [];
 
-
         foreach ($columns as $column) {
-            $value = $firstRowData[$column] ?? null;
-            if ($this->isLikelyNumeric($value)) {
+            if ($this->isLikelyNumeric($firstRowData[$column] ?? null)) {
                 $numericColumns[] = $column;
             } else {
                 $categoricalColumns[] = $column;
             }
         }
 
-
         $totalRows = 0;
         $aggregations = array_fill_keys($numericColumns, [
-            'sum' => 0, 'count' => 0, 'min' => PHP_FLOAT_MAX, 'max' => PHP_FLOAT_MIN
+            'sum' => 0,
+            'count' => 0,
+            'min' => PHP_FLOAT_MAX,
+            'max' => -PHP_FLOAT_MAX,
         ]);
 
         $groupByColumn = $config['group_by'] ?? null;
@@ -45,40 +43,44 @@ class AnalysisService
         $maxGroupsLimit = 500;
 
         foreach ($document->sheets as $sheet) {
-
-            $cursor = DB::table('sheet_data')->where('sheet_id', $sheet->id)->cursor();
+            $cursor = DB::table('sheet_data')
+                ->select(['row_index', 'data'])
+                ->where('sheet_id', $sheet->id)
+                ->orderBy('row_index')
+                ->cursor();
 
             foreach ($cursor as $rawRow) {
                 $totalRows++;
+                $rowData = is_string($rawRow->data)
+                    ? json_decode($rawRow->data, true)
+                    : $rawRow->data;
 
-
-                $rowData = is_string($rawRow->data) ? json_decode($rawRow->data, true) : $rawRow->data;
-
-                if (!is_array($rowData)) continue;
-
+                if (! is_array($rowData)) {
+                    continue;
+                }
 
                 foreach ($numericColumns as $numCol) {
                     $rawVal = $rowData[$numCol] ?? null;
-                    if ($this->isLikelyNumeric($rawVal)) {
-                        $val = $this->cleanNumeric($rawVal);
-                        $aggregations[$numCol]['sum'] += $val;
-                        $aggregations[$numCol]['count']++;
-                        $aggregations[$numCol]['min'] = min($aggregations[$numCol]['min'], $val);
-                        $aggregations[$numCol]['max'] = max($aggregations[$numCol]['max'], $val);
+                    if (! $this->isLikelyNumeric($rawVal)) {
+                        continue;
                     }
+
+                    $value = $this->cleanNumeric($rawVal);
+                    $aggregations[$numCol]['sum'] += $value;
+                    $aggregations[$numCol]['count']++;
+                    $aggregations[$numCol]['min'] = min($aggregations[$numCol]['min'], $value);
+                    $aggregations[$numCol]['max'] = max($aggregations[$numCol]['max'], $value);
                 }
 
-
-                if ($groupByColumn && in_array($groupByColumn, $categoricalColumns)) {
+                if ($groupByColumn && in_array($groupByColumn, $categoricalColumns, true)) {
                     $groupKey = (string) ($rowData[$groupByColumn] ?? 'غير مصنف');
                     $groupKey = trim($groupKey) === '' ? 'فارغ' : $groupKey;
 
-
-                    if (!isset($groupAnalysis[$groupKey]) && count($groupAnalysis) >= $maxGroupsLimit) {
+                    if (! isset($groupAnalysis[$groupKey]) && count($groupAnalysis) >= $maxGroupsLimit) {
                         $groupKey = 'أخرى (متعدد)';
                     }
 
-                    if (!isset($groupAnalysis[$groupKey])) {
+                    if (! isset($groupAnalysis[$groupKey])) {
                         $groupAnalysis[$groupKey] = ['count' => 0, 'sum_target' => 0];
                     }
 
@@ -91,26 +93,24 @@ class AnalysisService
             }
         }
 
-
         $finalAggregations = [];
-        foreach ($aggregations as $col => $agg) {
-            if ($agg['count'] > 0) {
-                $finalAggregations[$col] = [
-                    'sum' => round($agg['sum'], 2),
-                    'average' => round($agg['sum'] / $agg['count'], 2),
-                    'min' => round($agg['min'], 2),
-                    'max' => round($agg['max'], 2),
+        foreach ($aggregations as $column => $aggregate) {
+            if ($aggregate['count'] > 0) {
+                $finalAggregations[$column] = [
+                    'sum' => round($aggregate['sum'], 2),
+                    'average' => round($aggregate['sum'] / $aggregate['count'], 2),
+                    'min' => round($aggregate['min'], 2),
+                    'max' => round($aggregate['max'], 2),
                 ];
             }
         }
 
         $finalGroupAnalysis = [];
-        if (!empty($groupAnalysis)) {
-
-            uasort($groupAnalysis, fn($a, $b) => $b['count'] <=> $a['count']);
+        if ($groupAnalysis !== []) {
+            uasort($groupAnalysis, fn ($a, $b) => $b['count'] <=> $a['count']);
             $finalGroupAnalysis = [
                 'grouped_by' => $groupByColumn,
-                'data' => array_slice($groupAnalysis, 0, 10, true)
+                'data' => array_slice($groupAnalysis, 0, 10, true),
             ];
         }
 
@@ -125,7 +125,6 @@ class AnalysisService
             'group_analysis' => $finalGroupAnalysis,
         ];
 
-
         return Report::create([
             'user_id' => $document->user_id,
             'document_id' => $document->id,
@@ -134,22 +133,26 @@ class AnalysisService
         ]);
     }
 
-
     public function getUserReportsSummary(int $userId): array
     {
-        $totalReports = Report::where('user_id', $userId)->count();
+        $totalReports = Report::query()
+            ->where('user_id', $userId)
+            ->count();
 
-        $recentReports = Report::where('user_id', $userId)
-                               ->latest()
-                               ->take(5)
-                               ->get(['id', 'title', 'created_at']);
+        $recentReports = Report::query()
+            ->where('user_id', $userId)
+            ->select(['id', 'document_id', 'title', 'created_at'])
+            ->with('document:id,file_name,status')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
 
         return [
             'total_reports' => $totalReports,
-            'recent_reports' => $recentReports
+            'recent_reports' => $recentReports,
         ];
     }
-
 
     private function cleanNumeric($value): float
     {
@@ -158,7 +161,10 @@ class AnalysisService
 
     private function isLikelyNumeric($value): bool
     {
-        if ($value === null || $value === '') return false;
+        if ($value === null || $value === '') {
+            return false;
+        }
+
         return is_numeric(str_replace([',', ' '], '', (string) $value));
     }
 
@@ -166,10 +172,13 @@ class AnalysisService
     {
         foreach ($document->sheets as $sheet) {
             $firstRow = $sheet->dataRows()->first();
-            if ($firstRow && !empty($firstRow->data)) {
-                return is_string($firstRow->data) ? json_decode($firstRow->data, true) : $firstRow->data;
+            if ($firstRow && ! empty($firstRow->data)) {
+                return is_string($firstRow->data)
+                    ? json_decode($firstRow->data, true)
+                    : $firstRow->data;
             }
         }
+
         return null;
     }
 }
