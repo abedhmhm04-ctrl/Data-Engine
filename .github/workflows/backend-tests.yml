@@ -64,6 +64,9 @@ jobs:
       - name: Run report API tests
         run: php artisan test --filter=ReportsReadPerformanceTest
 
+      - name: Run report feedback tests
+        run: php artisan test --filter=ReportFeedbackTest
+
       - name: Run profiling tests
         run: php artisan test --filter=DataProfilingEngineTest
 
@@ -121,6 +124,9 @@ jobs:
 
       - name: Run report API tests on MySQL
         run: php artisan test --filter=ReportsReadPerformanceTest
+
+      - name: Run report feedback tests on MySQL
+        run: php artisan test --filter=ReportFeedbackTest
 
       - name: Run profiling tests on MySQL
         run: php artisan test --filter=DataProfilingEngineTest

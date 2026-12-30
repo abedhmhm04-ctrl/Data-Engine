@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\DataCleansingController;
 use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\ExportController;
 use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\ReportFeedbackController;
 use App\Http\Controllers\Api\SheetQueryController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reports/summary', [ReportController::class, 'summary']);
     Route::get('/reports', [ReportController::class, 'index']);
     Route::get('/reports/{reportId}/status', [ReportController::class, 'status']);
+    Route::get('/reports/{reportId}/feedback', [ReportFeedbackController::class, 'show']);
+    Route::post('/reports/{reportId}/feedback', [ReportFeedbackController::class, 'store']);
     Route::get('/reports/{reportId}', [ReportController::class, 'show']);
     Route::post('/reports/{documentId}/generate', [ReportController::class, 'generate']);
 
