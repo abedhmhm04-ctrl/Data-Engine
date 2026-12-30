@@ -13,6 +13,9 @@ class Document extends Model
 
     protected $fillable = ['user_id', 'file_name', 'file_path', 'status', 'row_count', 'error_message'];
 
+    // Exception details are for server logs only; never expose them through customer-facing JSON.
+    protected $hidden = ['error_message'];
+
     protected $casts = [
         'detected_schemas' => 'array',
         'profile_data' => 'array',

@@ -39,7 +39,6 @@ class DocumentController extends Controller
             'user_id',
             'file_name',
             'status',
-            'error_message',
             'profile_report_id',
             'created_at',
             'updated_at',

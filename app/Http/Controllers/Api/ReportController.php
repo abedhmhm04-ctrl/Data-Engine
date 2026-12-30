@@ -42,7 +42,7 @@ class ReportController extends Controller
             ->with(['document' => function ($documentQuery) use ($userId) {
                 $documentQuery
                     ->where('user_id', $userId)
-                    ->select(['id', 'file_name', 'status', 'profile_report_id', 'error_message']);
+                    ->select(['id', 'file_name', 'status', 'profile_report_id']);
             }]);
 
         if ($search !== '') {
@@ -158,7 +158,6 @@ class ReportController extends Controller
                             'file_name',
                             'status',
                             'profile_report_id',
-                            'error_message',
                             'updated_at',
                         ])
                         ->with('sheets:id,document_id,sheet_name');
