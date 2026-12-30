@@ -56,6 +56,31 @@ class ReportsReadPerformanceTest extends TestCase
             ->assertJsonPath('data.data.0.document.file_name', 'quarterly-sales-source.csv');
     }
 
+    public function test_report_list_does_not_expose_a_document_owned_by_another_user(): void
+    {
+        $reportOwner = User::factory()->create();
+        $documentOwner = User::factory()->create();
+        $foreignDocument = $this->createDocument($documentOwner, 'foreign-private-source.csv', 'processing');
+
+        Report::create([
+            'user_id' => $reportOwner->id,
+            'document_id' => $foreignDocument->id,
+            'title' => 'Report with inconsistent relation',
+            'summary_data' => ['meta' => ['total_rows' => 1]],
+        ]);
+
+        $this->actingAs($reportOwner, 'sanctum')
+            ->getJson('/api/reports')
+            ->assertOk()
+            ->assertJsonPath('data.total', 1)
+            ->assertJsonPath('data.data.0.document', null);
+
+        $this->actingAs($reportOwner, 'sanctum')
+            ->getJson('/api/reports?search=foreign-private-source')
+            ->assertOk()
+            ->assertJsonPath('data.total', 0);
+    }
+
     public function test_report_status_endpoint_returns_only_processing_metadata(): void
     {
         $user = User::factory()->create();
