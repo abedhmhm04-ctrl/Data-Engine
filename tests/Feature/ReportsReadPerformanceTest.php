@@ -150,6 +150,48 @@ class ReportsReadPerformanceTest extends TestCase
             ->assertJsonMissingPath('data.0.detected_schemas');
     }
 
+
+    public function test_internal_document_error_details_are_not_serialized_to_customer_apis(): void
+    {
+        $user = User::factory()->create();
+        $document = $this->createDocument($user, 'failed-private-details.csv', 'failed');
+        $document->forceFill([
+            'error_message' => 'SQLSTATE[HY000] /var/www/app/Jobs/ProcessDatasetJob.php:123',
+        ])->save();
+
+        $report = Report::create([
+            'user_id' => $user->id,
+            'document_id' => $document->id,
+            'title' => 'Partial failed report',
+            'summary_data' => ['meta' => ['total_rows' => 1]],
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson('/api/documents')
+            ->assertOk()
+            ->assertJsonMissingPath('data.0.error_message');
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson('/api/documents/status')
+            ->assertOk()
+            ->assertJsonMissingPath('data.0.error_message');
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson("/api/documents/{$document->id}")
+            ->assertOk()
+            ->assertJsonMissingPath('data.error_message');
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson('/api/reports')
+            ->assertOk()
+            ->assertJsonMissingPath('data.data.0.document.error_message');
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson("/api/reports/{$report->id}")
+            ->assertOk()
+            ->assertJsonMissingPath('data.document.error_message');
+    }
+
     private function createDocument(User $user, string $fileName, string $status = 'completed'): Document
     {
         return Document::create([
