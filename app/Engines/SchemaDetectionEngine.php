@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 
 class SchemaDetectionEngine
 {
+    // Keep IN-clause bindings below the common SQLite variable limit.
     private const SAMPLE_SIZE = 900;
 
     public function detect(int $sheetId, array $columns): array
