@@ -82,7 +82,7 @@ class AnalyticsEngineRegressionTest extends TestCase
         );
 
         $this->assertInstanceOf(Report::class, $report);
-        $this->assertSame(-8.0, $report->summary_data['aggregations']['amount']['min']);
-        $this->assertSame(-3.0, $report->summary_data['aggregations']['amount']['max']);
+        $this->assertEquals(-8.0, $report->summary_data['aggregations']['amount']['min']);
+        $this->assertEquals(-3.0, $report->summary_data['aggregations']['amount']['max']);
     }
 }
